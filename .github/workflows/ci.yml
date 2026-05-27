@@ -1,16 +1,19 @@
 name: CI
 
 on:
-  push:
-    branches: [main, master]
   pull_request:
+  push:
+    branches-ignore: [main, master]
 
 jobs:
   build-test:
     runs-on: ubuntu-latest
     strategy:
+      fail-fast: false
       matrix:
         node-version: [18.x, 20.x, 22.x]
+    env:
+      PNPM_CONFIG_FROZEN_LOCKFILE: "true"
     steps:
       - uses: actions/checkout@v4
 

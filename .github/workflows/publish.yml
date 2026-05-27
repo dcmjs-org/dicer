@@ -1,0 +1,66 @@
+name: Publish package to NPM
+
+# Triggered by the version-bump job (version.yml) once a release commit has been
+# pushed to main. Mirrors dcmjs's publish setup: the `publish` environment, the
+# NPM_TOKEN secret, and npm provenance.
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Tag/version being published (e.g. v0.1.1). Informational only."
+        required: false
+
+permissions:
+  contents: read
+  id-token: write   # required for npm provenance
+
+jobs:
+  publish-package:
+    runs-on: ubuntu-latest
+    environment: publish
+    env:
+      PNPM_CONFIG_FROZEN_LOCKFILE: "true"
+      NPM_CONFIG_PROVENANCE: "true"
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          registry-url: "https://registry.npmjs.org"
+          cache: pnpm
+
+      - name: Install packages
+        run: pnpm install --frozen-lockfile
+
+      - name: Run tests
+        run: pnpm test
+
+      - name: Run build
+        run: pnpm run build
+
+      - name: Skip if version already published
+        id: check
+        run: |
+          name=$(node -p "require('./package.json').name")
+          version=$(node -p "require('./package.json').version")
+          if npm view "${name}@${version}" version >/dev/null 2>&1; then
+            echo "${name}@${version} is already on npm; skipping publish."
+            echo "publish=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "Publishing ${name}@${version}."
+            echo "publish=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Publish to npm
+        if: ${{ steps.check.outputs.publish == 'true' }}
+        run: pnpm publish --no-git-checks --access public
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
