@@ -1,0 +1,75 @@
+{
+  "name": "@dcmjs/dicer",
+  "version": "0.1.0",
+  "description": "Streaming multipart parser for DICOMweb (multipart/related) — a maintained TypeScript fork of dicer.",
+  "type": "module",
+  "main": "./dist/index.js",
+  "module": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js",
+      "default": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist",
+    "src",
+    "LICENSE",
+    "README.md"
+  ],
+  "sideEffects": false,
+  "packageManager": "pnpm@9.15.9",
+  "engines": {
+    "node": ">=18"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "clean": "rimraf dist",
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint .",
+    "lint:fix": "eslint . --fix",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "prepublishOnly": "npm run clean && npm run build"
+  },
+  "dependencies": {
+    "streamsearch": "^1.1.0"
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.17.0",
+    "@types/node": "^22.10.0",
+    "eslint": "^9.17.0",
+    "rimraf": "^6.0.1",
+    "typescript": "^5.7.2",
+    "typescript-eslint": "^8.18.0",
+    "vitest": "^2.1.8"
+  },
+  "keywords": [
+    "dicom",
+    "dicomweb",
+    "multipart",
+    "multipart/related",
+    "parser",
+    "stream",
+    "dicer",
+    "stow-rs"
+  ],
+  "author": "RadicalImaging / dcmjs-org (maintained fork)",
+  "contributors": [
+    "Brian White (original dicer)"
+  ],
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/dcmjs-org/dicer.git"
+  },
+  "bugs": {
+    "url": "https://github.com/dcmjs-org/dicer/issues"
+  },
+  "homepage": "https://github.com/dcmjs-org/dicer#readme",
+  "publishConfig": {
+    "access": "public"
+  }
+}
