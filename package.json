@@ -1,6 +1,6 @@
 {
   "name": "@dcmjs/dicer",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Streaming multipart parser for DICOMweb (multipart/related) — a maintained TypeScript fork of dicer.",
   "type": "module",
   "main": "./dist/index.js",
