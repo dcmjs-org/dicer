@@ -1,0 +1,128 @@
+name: Version bump
+
+# On every push to main that is NOT itself a release commit:
+#   1. run build/test (the gate)
+#   2. derive a semver bump from the commit messages since the last tag
+#   3. commit "chore(release): vX.Y.Z", push it, and dispatch the publish workflow
+#
+# The release commit is pushed with the default GITHUB_TOKEN, which by design does
+# NOT re-trigger workflows, so publishing is kicked off explicitly via `gh workflow run`.
+
+on:
+  push:
+    branches: [main]
+
+# Skip when this push is the release commit produced by the bump job below.
+concurrency:
+  group: version-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: write   # push the version commit + tag
+  actions: write    # dispatch publish.yml
+
+jobs:
+  build-test:
+    # Don't re-run on our own release commits.
+    if: ${{ !startsWith(github.event.head_commit.message, 'chore(release):') }}
+    runs-on: ubuntu-latest
+    env:
+      PNPM_CONFIG_FROZEN_LOCKFILE: "true"
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install pnpm
+        uses: pnpm/action-setup@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Lint
+        run: pnpm run lint
+
+      - name: Typecheck
+        run: pnpm run typecheck
+
+      - name: Build
+        run: pnpm run build
+
+      - name: Test
+        run: pnpm test
+
+  bump:
+    needs: build-test
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0          # need full history + tags to compute the bump
+          ref: main
+
+      - name: Install pnpm
+        uses: pnpm/action-setup@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Configure git
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+      - name: Determine semver bump from commit messages
+        id: bump
+        run: |
+          last_tag=$(git describe --tags --abbrev=0 2>/dev/null || echo "")
+          if [ -z "$last_tag" ]; then
+            range=""
+            echo "No previous tag found; inspecting full history."
+          else
+            range="${last_tag}..HEAD"
+            echo "Inspecting commits in range ${range}."
+          fi
+
+          log=$(git log ${range} --format='%B')
+
+          if echo "$log" | grep -qE '(^|\n)BREAKING CHANGE:' || \
+             echo "$log" | grep -qE '^[a-zA-Z]+(\([^)]+\))?!:'; then
+            level=major
+          elif echo "$log" | grep -qE '^feat(\([^)]+\))?:'; then
+            level=minor
+          else
+            level=patch
+          fi
+
+          echo "Selected bump level: ${level}"
+          echo "level=${level}" >> "$GITHUB_OUTPUT"
+
+      - name: Bump version and commit
+        id: version
+        run: |
+          new_version=$(npm version "${{ steps.bump.outputs.level }}" \
+            --message "chore(release): v%s")
+          echo "Created ${new_version}"
+          echo "version=${new_version}" >> "$GITHUB_OUTPUT"
+
+      - name: Push release commit and tag
+        run: git push --follow-tags origin HEAD:main
+
+      - name: Dispatch publish workflow
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh workflow run publish.yml \
+            --ref main \
+            -f version="${{ steps.version.outputs.version }}"
